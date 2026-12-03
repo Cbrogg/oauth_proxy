@@ -70,9 +70,8 @@ type PocketIDConfig struct {
 }
 
 type TokenValidationConfig struct {
-	AcceptedClientIDs []string      `yaml:"accepted_client_ids"`
-	RequireTokenType  string        `yaml:"require_token_type"`
-	ClockSkew         time.Duration `yaml:"clock_skew"`
+	RequireTokenType string        `yaml:"require_token_type"`
+	ClockSkew        time.Duration `yaml:"clock_skew"`
 }
 
 type IdentityConfig struct {
@@ -215,9 +214,6 @@ func (c *Config) validate() error {
 	if c.PocketID.Issuer == "" {
 		return fmt.Errorf("pocket_id.issuer is required")
 	}
-	if len(c.PocketID.TokenValidation.AcceptedClientIDs) == 0 {
-		return fmt.Errorf("pocket_id.token_validation.accepted_client_ids is required")
-	}
 	if c.PocketID.TokenValidation.RequireTokenType == "" {
 		c.PocketID.TokenValidation.RequireTokenType = "oauth-access-token"
 	}
@@ -321,14 +317,6 @@ func (u *ResolvedUser) Grant(toolset string) (map[string]string, bool) {
 func (c *Config) IsWhitelisted(sub string) bool {
 	_, ok := c.Index.Lookup(sub)
 	return ok
-}
-
-func (c *Config) AcceptedClientIDSet() map[string]struct{} {
-	set := make(map[string]struct{}, len(c.PocketID.TokenValidation.AcceptedClientIDs))
-	for _, id := range c.PocketID.TokenValidation.AcceptedClientIDs {
-		set[id] = struct{}{}
-	}
-	return set
 }
 
 var (

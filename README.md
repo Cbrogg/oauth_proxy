@@ -84,7 +84,6 @@ Open `.env` and fill every value:
 - **TLS**: `ACME_EMAIL` — the Let's Encrypt contact address.
 - **PostgreSQL**: `POSTGRES_USER`, `POSTGRES_PASSWORD` (strong), `POSTGRES_DB`.
 - **LiteLLM**: `LITELLM_MASTER_KEY` (used to log in to the LiteLLM admin UI / API) and `LITELLM_SALT_KEY` (used to hash keys; **must stay stable** — the DB is unreadable after it changes).
-- **Pocket ID client**: `CHATGPT_POCKET_ID_CLIENT_ID` — from step 5.
 - **Facade user**: `POCKET_ID_USER_SUB` — from step 5; `LITELLM_KEY_USER1_MEMOS` / `LITELLM_KEY_USER1_N8N` — from step 6.
 
 ### 3. First boot
@@ -119,7 +118,8 @@ Open `https://<DOMAIN_POCKETID>`. On the **first** visit Pocket ID asks you to c
 Then:
 
 - Open the **user** the ChatGPT person uses and copy its **User ID** (this is `sub`) → `POCKET_ID_USER_SUB`.
-- Create an **OIDC application** for ChatGPT with `Redirect URI = https://<DOMAIN_FACADE>` (blank additional URI is fine). Copy the generated **Client ID** → `CHATGPT_POCKET_ID_CLIENT_ID`.
+- Create or select an OAuth client for the ChatGPT MCP connection. Add the **exact Redirect URI shown in ChatGPT's connection UI** to Pocket ID's allowlist; the facade URL is not the callback URI. If you choose a pre-registered client mode, enter its Client ID in ChatGPT's connection settings.
+- Make sure the authorization server preserves the `resource` parameter sent by ChatGPT in OAuth requests in the access token's `aud` claim. For each toolset, the expected value is its full MCP endpoint URI, for example `https://<DOMAIN_FACADE>/toolset/memos/mcp`.
 
 ### 6. Restart the facade with the real values
 
@@ -154,7 +154,7 @@ ACCESS_TOKEN=<pocket-id-access-token> \
 
 In ChatGPT Apps, set the OAuth flow to the facade:
 
-- **OAuth client ID** = `CHATGPT_POCKET_ID_CLIENT_ID` (the user authorizes on the Pocket ID domain).
+- Choose an OAuth client mode supported by ChatGPT. For a pre-registered OAuth client, enter its Client ID; copy the redirect URI from ChatGPT's connection UI and register it in Pocket ID.
 - **MCP server URL** = `https://<DOMAIN_FACADE>/toolset/<NAME>/mcp` for each toolset.
 
 The user logs in on Pocket ID; ChatGPT obtains an access token and calls the facade, which validates it and proxies to LiteLLM.
@@ -210,7 +210,6 @@ pocket_id:
   userinfo_endpoint: "https://YOUR-POCKET-ID-ISSUER/api/oidc/userinfo"
   userinfo_cache_ttl: "5m"
   token_validation:
-    accepted_client_ids: ["${CHATGPT_POCKET_ID_CLIENT_ID}"]
     require_token_type: "oauth-access-token"
     clock_skew: "1m"
 
@@ -251,7 +250,7 @@ users:
 
 - `server.public_url` — the public address of the facade (used in metadata and `WWW-Authenticate`).
 - `litellm.base_url` — the **default** upstream (scheme + host). Per-toolset `base_url` overrides it.
-- `pocket_id.issuer` and `pocket_id.token_validation.accepted_client_ids`.
+- `pocket_id.issuer`.
 - `toolsets` and `users` must not be empty.
 
 `litellm.base_url` must be scheme + host only (no path). A per-toolset `toolsets.<name>.base_url` may carry a path prefix that maps to the upstream MCP endpoint. There is **no** mandatory header anymore: a grant may be stateless (e.g. its toolset uses `forward_access_token`) or point at a public endpoint.
@@ -299,7 +298,7 @@ For a protected request the following chain of checks runs:
 
 1. `RequireBearer` — `Authorization: Bearer …` is present.
 2. `JWTValidate` — crypto-validates the RS256 signature against JWKS, iss, token type, and expiry (with leeway).
-3. `ClientIDAllowlist` — the token's `aud` matches `accepted_client_ids`.
+3. `ResourceAudience` — the token's `aud` must contain the current toolset's MCP resource URI (the `resource` value from the OAuth request).
 4. `UserinfoResolve` — a non-white user → `403`; otherwise a `userinfo` request to the AS (cached) and a cross-check of `sub`/`email`.
 5. `UserWhitelist` — a grant for the specific toolset exists; headers are injected (or the token is forwarded when `forward_access_token` is set).
 

@@ -25,12 +25,11 @@ type testEnv struct {
 	Config   *config.Config
 	Priv     *rsa.PrivateKey
 	Kid      string
-	ClientID string
+	Audience string
 }
 
 func newTestEnv(t *testing.T, userinfo http.HandlerFunc, litellm http.HandlerFunc) *testEnv {
 	t.Helper()
-	t.Setenv("CHATGPT_POCKET_ID_CLIENT_ID", "f3df1491-e6cd-411f-8b74-4219f2953536")
 	t.Setenv("LITELLM_KEY_USER1_MEMOS", "sk-user1-memos")
 	t.Setenv("POCKET_ID_USER_SUB", "YOUR-POCKET-ID-USER-SUB")
 
@@ -83,7 +82,7 @@ func newTestEnv(t *testing.T, userinfo http.HandlerFunc, litellm http.HandlerFun
 		Config:   cfg,
 		Priv:     priv,
 		Kid:      kid,
-		ClientID: cfg.PocketID.TokenValidation.AcceptedClientIDs[0],
+		Audience: cfg.ResourceURI("memos"),
 	}
 }
 
@@ -151,7 +150,7 @@ func TestUnknownUser403LiteLLMNotCalled(t *testing.T) {
 		func(w http.ResponseWriter, r *http.Request) { litellmCalled.Store(true) },
 	)
 
-	token := env.token("unknown-sub", "oauth-access-token", time.Now().Add(time.Hour), env.ClientID)
+	token := env.token("unknown-sub", "oauth-access-token", time.Now().Add(time.Hour), env.Audience)
 	resp, err := env.postMCP(token)
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +183,7 @@ func TestWhitelistedUserProxiesWithLiteLLMKey(t *testing.T) {
 		},
 	)
 
-	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(time.Hour), env.ClientID)
+	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(time.Hour), env.Audience)
 	resp, err := env.postMCP(token)
 	if err != nil {
 		t.Fatal(err)
@@ -222,7 +221,7 @@ func TestExpiredWhitelistedUser401(t *testing.T) {
 		func(w http.ResponseWriter, r *http.Request) { t.Error("litellm called") },
 	)
 
-	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(-time.Hour), env.ClientID)
+	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(-time.Hour), env.Audience)
 	resp, err := env.postMCP(token)
 	if err != nil {
 		t.Fatal(err)
@@ -261,7 +260,7 @@ func TestTrailingSlashNoRedirect(t *testing.T) {
 		func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) },
 	)
 
-	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(time.Hour), env.ClientID)
+	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(time.Hour), env.Audience)
 	req, _ := http.NewRequest(http.MethodPost, env.Server.URL+"/toolset/memos/mcp/", strings.NewReader(`{}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
@@ -290,7 +289,7 @@ func TestStripClientLiteLLMKey(t *testing.T) {
 		},
 	)
 
-	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(time.Hour), env.ClientID)
+	token := env.token("YOUR-POCKET-ID-USER-SUB", "oauth-access-token", time.Now().Add(time.Hour), env.Audience)
 	req, _ := http.NewRequest(http.MethodPost, env.Server.URL+"/toolset/memos/mcp", strings.NewReader(`{}`))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")

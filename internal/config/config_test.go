@@ -8,7 +8,6 @@ import (
 )
 
 func TestLoadAndValidate(t *testing.T) {
-	t.Setenv("CHATGPT_POCKET_ID_CLIENT_ID", "f3df1491-e6cd-411f-8b74-4219f2953536")
 	t.Setenv("LITELLM_KEY_USER1_MEMOS", "sk-test-user1-memos")
 	t.Setenv("POCKET_ID_USER_SUB", "YOUR-POCKET-ID-USER-SUB")
 
@@ -51,7 +50,6 @@ pocket_id:
   jwks_uri: "https://id.example.com/.well-known/jwks.json"
   userinfo_endpoint: "https://id.example.com/userinfo"
   token_validation:
-    accepted_client_ids: ["client-1"]
 toolsets:
   memos: {}
 users:
@@ -90,7 +88,6 @@ pocket_id:
   jwks_uri: "https://id.example.com/.well-known/jwks.json"
   userinfo_endpoint: "https://id.example.com/userinfo"
   token_validation:
-    accepted_client_ids: ["client-1"]
 toolsets:
   memos: {}
   n8n: {}
@@ -128,7 +125,6 @@ pocket_id:
   jwks_uri: "https://id.example.com/.well-known/jwks.json"
   userinfo_endpoint: "https://id.example.com/userinfo"
   token_validation:
-    accepted_client_ids: ["client-1"]
 toolsets:
   memos: {}
   kryton:
@@ -192,7 +188,6 @@ pocket_id:
   jwks_uri: "https://id.example.com/.well-known/jwks.json"
   userinfo_endpoint: "https://id.example.com/userinfo"
   token_validation:
-    accepted_client_ids: ["client-1"]
 toolsets:
   memos: {}
 users:

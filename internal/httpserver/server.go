@@ -110,7 +110,7 @@ func registerToolset(r chi.Router, cfg *config.Config, meta *metadata.Service, d
 		withToolset,
 		middleware.RequireBearer(cfg, log),
 		middleware.JWTValidate(deps),
-		middleware.ClientIDAllowlist(deps),
+		middleware.ResourceAudience(deps),
 		middleware.UserinfoResolve(deps),
 		middleware.UserWhitelist(deps, name),
 	)

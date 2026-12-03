@@ -92,17 +92,18 @@ func JWTValidate(deps *Deps) func(http.Handler) http.Handler {
 	}
 }
 
-func ClientIDAllowlist(deps *Deps) func(http.Handler) http.Handler {
-	allowed := deps.Config.AcceptedClientIDSet()
+func ResourceAudience(deps *Deps) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			toolset := authctx.Toolset(r.Context())
 			claims := authctx.Claims(r.Context())
-			if !metadata.AudienceMatch(claims, allowed) {
+			resource := deps.Config.ResourceURI(toolset)
+			if !metadata.AudienceMatch(claims, resource) {
 				metrics.Global().AuthFailure("wrong_aud")
 				logAuthDeny(deps.Log, r, http.StatusForbidden, "wrong_aud",
 					"sub", claims.Subject,
 					"token_aud", metadata.TokenAudienceStrings(claims),
-					"allowed_client_ids", deps.Config.PocketID.TokenValidation.AcceptedClientIDs,
+					"expected_resource", resource,
 				)
 				write403(w)
 				return
