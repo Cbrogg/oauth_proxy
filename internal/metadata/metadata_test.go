@@ -16,7 +16,6 @@ import (
 
 func testConfig(t *testing.T) *config.Config {
 	t.Helper()
-	t.Setenv("CHATGPT_POCKET_ID_CLIENT_ID", "f3df1491-e6cd-411f-8b74-4219f2953536")
 	t.Setenv("LITELLM_KEY_USER1_MEMOS", "sk-test")
 	cfg, err := config.Load(filepath.Join("..", "..", "config.example.yaml"))
 	if err != nil {
@@ -49,7 +48,7 @@ func TestProtectedResourceGolden(t *testing.T) {
 func TestChallengeGolden(t *testing.T) {
 	cfg := testConfig(t)
 	got := metadata.Challenge(cfg, "memos")
-	want := `Bearer resource_metadata="https://YOUR-PUBLIC-FACADE-DOMAIN/.well-known/oauth-protected-resource/toolset/memos/mcp", scope="openid profile email offline_access"`
+	want := `Bearer resource_metadata="https://YOUR-PUBLIC-FACADE-DOMAIN/.well-known/oauth-protected-resource/toolset/memos/mcp", scope="openid profile email offline_access", error="invalid_token", error_description="Authentication required"`
 	if got != want {
 		t.Fatalf("challenge:\n%s", got)
 	}

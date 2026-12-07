@@ -17,8 +17,6 @@ pocket_id:
   userinfo_endpoint: "https://${DOMAIN_POCKETID}/api/oidc/userinfo"
   userinfo_cache_ttl: "5m"
   token_validation:
-    accepted_client_ids:
-      - "${CHATGPT_POCKET_ID_CLIENT_ID}"
     require_token_type: "oauth-access-token"
     clock_skew: "1m"
 

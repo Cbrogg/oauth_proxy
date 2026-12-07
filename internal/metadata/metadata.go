@@ -61,12 +61,15 @@ func Challenge(cfg *config.Config, toolsetName string) string {
 	publicURL := strings.TrimRight(cfg.Server.PublicURL, "/")
 	suffix := cfg.MetadataSuffix(toolsetName)
 	metaURL := fmt.Sprintf("%s/.well-known/oauth-protected-resource/%s", publicURL, suffix)
-	return fmt.Sprintf(`Bearer resource_metadata="%s", scope="openid profile email offline_access"`, metaURL)
+	return fmt.Sprintf(`Bearer resource_metadata="%s", scope="openid profile email offline_access", error="invalid_token", error_description="Authentication required"`, metaURL)
 }
 
-func AudienceMatch(claims *pocketid.AccessTokenClaims, allowed map[string]struct{}) bool {
+func AudienceMatch(claims *pocketid.AccessTokenClaims, expected string) bool {
+	if claims == nil || expected == "" {
+		return false
+	}
 	for _, aud := range claims.Audience {
-		if _, ok := allowed[aud]; ok {
+		if aud == expected {
 			return true
 		}
 	}

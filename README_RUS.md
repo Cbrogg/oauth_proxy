@@ -84,7 +84,6 @@ touch deploy/acme.json && chmod 600 deploy/acme.json
 - **TLS**: `ACME_EMAIL` — контактный адрес для Let's Encrypt.
 - **PostgreSQL**: `POSTGRES_USER`, `POSTGRES_PASSWORD` (надёжный), `POSTGRES_DB`.
 - **LiteLLM**: `LITELLM_MASTER_KEY` (для входа в админку/API LiteLLM) и `LITELLM_SALT_KEY` (для хеширования ключей; **должен быть стабильным** — после его смены база становится нечитаемой).
-- **Pocket ID client**: `CHATGPT_POCKET_ID_CLIENT_ID` — из шага 5.
 - **Пользователь фасада**: `POCKET_ID_USER_SUB` — из шага 5; `LITELLM_KEY_USER1_MEMOS` / `LITELLM_KEY_USER1_N8N` — из шага 4.
 
 ### 3. Первый запуск
@@ -119,7 +118,8 @@ docker compose logs -f traefik
 Далее:
 
 - Откройте **пользователя**, под которым работает ChatGPT-человек, и скопируйте его **User ID** (это `sub`) → `POCKET_ID_USER_SUB`.
-- Создайте **OIDC-приложение** для ChatGPT с `Redirect URI = https://<DOMAIN_FACADE>` (пустой additional URI — ок). Скопируйте сгенерированный **Client ID** → `CHATGPT_POCKET_ID_CLIENT_ID`.
+- Создайте или выберите OAuth-клиент для подключения ChatGPT к MCP. В allowlist Pocket ID добавьте **точный Redirect URI, который показывает интерфейс подключения ChatGPT**; URL фасада не является callback URI. Если выбран режим заранее созданного клиента, укажите его Client ID в настройках подключения ChatGPT.
+- Убедитесь, что authorization server сохраняет параметр `resource`, который ChatGPT передаёт в OAuth-запросах, в `aud` access token. Для каждого toolset ожидаемое значение — полный URI MCP endpoint, например `https://<DOMAIN_FACADE>/toolset/memos/mcp`.
 
 ### 6. Перезапустите фасад с реальными значениями
 
@@ -154,7 +154,7 @@ ACCESS_TOKEN=<pocket-id-access-token> \
 
 В ChatGPT Apps задайте OAuth-флоу на фасад:
 
-- **OAuth client ID** = `CHATGPT_POCKET_ID_CLIENT_ID` (пользователь авторизуется на домене Pocket ID).
+- Выберите поддерживаемый ChatGPT режим OAuth-клиента. Для заранее созданного OAuth-клиента укажите его Client ID; redirect URI возьмите из интерфейса подключения и зарегистрируйте в Pocket ID.
 - **MCP server URL** = `https://<DOMAIN_FACADE>/toolset/<NAME>/mcp` для каждого toolset.
 
 Пользователь логинится на Pocket ID; ChatGPT получает access token и вызывает фасад, который валидирует его и проксирует на LiteLLM.
@@ -210,7 +210,6 @@ pocket_id:
   userinfo_endpoint: "https://YOUR-POCKET-ID-ISSUER/api/oidc/userinfo"
   userinfo_cache_ttl: "5m"
   token_validation:
-    accepted_client_ids: ["${CHATGPT_POCKET_ID_CLIENT_ID}"]
     require_token_type: "oauth-access-token"
     clock_skew: "1m"
 
@@ -251,7 +250,7 @@ users:
 
 - `server.public_url` — публичный адрес фасада (используется в metadata и `WWW-Authenticate`).
 - `litellm.base_url` — **дефолтный** апстрим (scheme + host). Пер-таулсетный `base_url` переопределяет его.
-- `pocket_id.issuer` и `pocket_id.token_validation.accepted_client_ids`.
+- `pocket_id.issuer`.
 - `toolsets` и `users` не должны быть пустыми.
 
 `litellm.base_url` — только scheme+host, без path. В пер-таулсетном `toolsets.<name>.base_url` допустим префикс пути, который накладывается на апстрим MCP endpoint. Обязательного заголовка больше нет: грант может быть без состояния (например, у toolset включён `forward_access_token`) или указывать на публичный endpoint.
@@ -299,7 +298,7 @@ users:
 
 1. `RequireBearer` — наличие `Authorization: Bearer …`.
 2. `JWTValidate` — крипто-валидация RS256-подписи по JWKS, iss, тип токена, срок действия (с leeway).
-3. `ClientIDAllowlist` — совпадение `aud` токена с `accepted_client_ids`.
+3. `ResourceAudience` — `aud` токена должен содержать URI MCP-ресурса текущего toolset (значение `resource` из OAuth-запроса).
 4. `UserinfoResolve` — небелый пользователь → `403`; иначе запрос `userinfo` в AS (с кэшем) и кросс-проверка `sub`/`email`.
 5. `UserWhitelist` — наличие гранта на конкретный toolset, подстановка заголовков (или проброс токена при `forward_access_token`).
 
